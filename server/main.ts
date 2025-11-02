@@ -30,6 +30,12 @@ const db = new Database(dbFilePath);
 db.exec(insightsTable.createTable);
 console.log("Database table initialized");
 
+// Seed with test data (idempotent - only adds if they don't exist)
+for (const seedStatement of insightsTable.seedData) {
+  db.exec(seedStatement);
+}
+console.log("Database seeded with test insights");
+
 console.log("Initialising server");
 
 const router = new oak.Router();
