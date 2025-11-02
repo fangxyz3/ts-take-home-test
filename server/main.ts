@@ -5,6 +5,13 @@ import * as path from "@std/path";
 import { Port } from "../lib/utils/index.ts";
 import listInsights from "./operations/list-insights.ts";
 import lookupInsight from "./operations/lookup-insight.ts";
+import createInsight from "./operations/create-insight.ts";
+import deleteInsight from "./operations/delete-insight.ts";
+import * as insightsTable from "./tables/insights.ts";
+import {
+  parseId,
+  validateCreateInsightBody,
+} from "./utils/validation.ts";
 
 console.log("Loading configuration");
 
@@ -18,6 +25,10 @@ console.log(`Opening SQLite database at ${dbFilePath}`);
 
 await Deno.mkdir(path.dirname(dbFilePath), { recursive: true });
 const db = new Database(dbFilePath);
+
+// Initialize database table (idempotent - safe to run multiple times)
+db.exec(insightsTable.createTable);
+console.log("Database table initialized");
 
 console.log("Initialising server");
 
@@ -35,18 +46,86 @@ router.get("/insights", (ctx) => {
 });
 
 router.get("/insights/:id", (ctx) => {
-  const params = ctx.params as Record<string, any>;
-  const result = lookupInsight({ db, id: params.id });
-  ctx.response.body = result;
-  ctx.response.status = 200;
+  try {
+    const params = ctx.params as Record<string, any>;
+    const id = parseId(params.id);
+
+    const result = lookupInsight({ db, id });
+
+    if (result) {
+      ctx.response.body = result;
+      ctx.response.status = 200;
+    } else {
+      ctx.response.status = 404;
+      ctx.response.body = { error: "Insight not found" };
+    }
+  } catch (error) {
+    ctx.response.status = 400;
+    ctx.response.body = { error: error.message || "Invalid request" };
+  }
 });
 
-router.get("/insights/create", (ctx) => {
-  // TODO
+router.post("/insights", async (ctx) => {
+  try {
+    let body;
+    try {
+      body = await ctx.request.body.json();
+    } catch (parseError) {
+      ctx.response.status = 400;
+      ctx.response.body = { error: "Invalid JSON in request body" };
+      return;
+    }
+
+    const validated = validateCreateInsightBody(body);
+
+    const result = createInsight({
+      db,
+      brand: validated.brand,
+      text: validated.text,
+    });
+
+    ctx.response.body = result;
+    ctx.response.status = 201;
+  } catch (error) {
+    // Validation errors are 400, database errors are 500
+    const message = error instanceof Error ? error.message : "Failed to create insight";
+    const status = message.includes("Invalid") ||
+        message.includes("Missing") ||
+        message.includes("must be") ||
+        message.includes("cannot be empty")
+      ? 400
+      : 500;
+
+    if (status === 500) {
+      console.error("Error creating insight:", error);
+    }
+
+    ctx.response.status = status;
+    ctx.response.body = { error: message };
+  }
 });
 
-router.get("/insights/delete", (ctx) => {
-  // TODO
+router.delete("/insights/:id", (ctx) => {
+  try {
+    const params = ctx.params as Record<string, any>;
+    const id = parseId(params.id);
+
+    deleteInsight({ db, id });
+    ctx.response.status = 204;
+  } catch (error) {
+    // Validation errors are 400, not found is 404, other errors are 500
+    if (error.message.includes("Invalid")) {
+      ctx.response.status = 400;
+      ctx.response.body = { error: error.message };
+    } else if (error.message.includes("not found")) {
+      ctx.response.status = 404;
+      ctx.response.body = { error: error.message };
+    } else {
+      console.error("Error deleting insight:", error);
+      ctx.response.status = 500;
+      ctx.response.body = { error: error.message || "Failed to delete insight" };
+    }
+  }
 });
 
 const app = new oak.Application();
