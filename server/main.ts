@@ -47,8 +47,10 @@ router.get("/_health", (ctx) => {
 
 router.get("/insights", (ctx) => {
   const result = listInsights({ db });
+  // Oak automatically serializes Date objects to ISO strings in JSON
   ctx.response.body = result;
   ctx.response.status = 200;
+  ctx.response.type = "application/json";
 });
 
 router.get("/insights/:id", (ctx) => {
