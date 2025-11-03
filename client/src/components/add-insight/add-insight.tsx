@@ -1,5 +1,7 @@
 import { FormEvent, useState } from "react";
 import { BRANDS } from "../../lib/consts.ts";
+import { insightsApi } from "../../api/endpoints/insights.ts";
+import { ApiError } from "../../api/client.ts";
 import { Button } from "../button/button.tsx";
 import { Modal, type ModalProps } from "../modal/modal.tsx";
 import styles from "./add-insight.module.css";
@@ -25,28 +27,22 @@ export const AddInsight = ({ onSuccess, ...modalProps }: AddInsightProps) => {
 
     setLoading(true);
     try {
-      const response = await fetch("/api/insights", {
-        method: "POST",
-        headers: {
-          "Content-Type": "application/json",
-        },
-        body: JSON.stringify({
-          brand,
-          text: text.trim(),
-        }),
+      await insightsApi.create({
+        brand,
+        text: text.trim(),
       });
-
-      if (!response.ok) {
-        const errorData = await response.json().catch(() => ({ error: "Failed to create insight" }));
-        throw new Error(errorData.error || `Failed to create insight: ${response.statusText}`);
-      }
 
       // Reset form and close modal
       setText("");
       setBrand(BRANDS[0]?.id ?? 1);
       onSuccess?.();
     } catch (err) {
-      const message = err instanceof Error ? err.message : "Failed to create insight";
+      let message = "Failed to create insight";
+      if (err instanceof ApiError && err.data && typeof err.data === "object" && "error" in err.data) {
+        message = String(err.data.error);
+      } else if (err instanceof Error) {
+        message = err.message;
+      }
       setError(message);
       console.error("Error creating insight:", err);
     } finally {

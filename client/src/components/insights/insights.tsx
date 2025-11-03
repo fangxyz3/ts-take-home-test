@@ -1,5 +1,7 @@
 import { useState } from "react";
 import { Trash2Icon } from "lucide-react";
+import { insightsApi } from "../../api/endpoints/insights.ts";
+import { ApiError } from "../../api/client.ts";
 import { cx } from "../../lib/cx.ts";
 import styles from "./insights.module.css";
 import type { Insight } from "../../schemas/insight.ts";
@@ -21,18 +23,15 @@ export const Insights = ({ insights, className, onDelete }: InsightsProps) => {
     setDeletingIds((prev) => new Set([...prev, id]));
 
     try {
-      const response = await fetch(`/api/insights/${id}`, {
-        method: "DELETE",
-      });
-
-      if (!response.ok) {
-        const errorData = await response.json().catch(() => ({ error: "Failed to delete insight" }));
-        throw new Error(errorData.error || `Failed to delete insight: ${response.statusText}`);
-      }
-
+      await insightsApi.delete(id);
       onDelete?.();
     } catch (err) {
-      const message = err instanceof Error ? err.message : "Failed to delete insight";
+      let message = "Failed to delete insight";
+      if (err instanceof ApiError && err.data && typeof err.data === "object" && "error" in err.data) {
+        message = String(err.data.error);
+      } else if (err instanceof Error) {
+        message = err.message;
+      }
       setError(message);
       console.error("Error deleting insight:", err);
     } finally {
