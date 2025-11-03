@@ -77,3 +77,111 @@ engineering team at Suit Tracker from ~~5~~ 4 engineers to 20.
 In your opinion, what are we missing that would enable us to scale the team out
 and collaborate on this codebase more effectively? Have a think and be prepared
 to chat about your thoughts in the interview.
+
+---
+
+## Refactoring Summary: Scaling Preparation
+
+After completing the core tasks, I identified several architectural issues that
+would hinder collaboration at scale. Here's what I implemented:
+
+### **Backend Refactoring: Separation of Concerns**
+
+The original `main.ts` (146 lines) was doing everything: configuration, database
+setup, routing, business logic, and error handling. This violates the Single
+Responsibility Principle and makes the codebase hard to maintain.
+
+**What I implemented:**
+
+1. **Configuration Layer** (`server/config/`)
+   - `env.ts`: Centralized environment variable loading
+   - `database.ts`: Database initialization separated from application startup
+
+2. **Domain Layer** (`server/domain/insights/`)
+   - `repository.ts`: Data access abstraction (wraps operations)
+   - `service.ts`: Business logic orchestration
+   - Provides clear boundaries between data access and business rules
+
+3. **API Layer** (`server/api/`)
+   - `controllers/`: HTTP request/response handling
+   - `routes/`: Route definitions
+   - `middleware/error-handler.ts`: Centralized error handling
+   - `app.ts`: Application setup with dependency injection
+
+4. **Simplified Main Entry Point**
+   - `main.ts` reduced to 14 lines (from 146)
+   - Pure orchestration: load config → initialize DB → create app → start server
+
+**Benefits:**
+- **Single Responsibility**: Each layer has one clear purpose
+- **Testability**: Each layer can be tested independently (e.g., test services without HTTP)
+- **Maintainability**: Easy to locate and modify code
+- **Scalability**: Multiple engineers can work on different layers simultaneously
+
+### **Frontend Refactoring: API Abstraction**
+
+API calls were scattered directly in components, making them hard to maintain and
+test.
+
+**What I implemented:**
+
+1. **Centralized API Client** (`client/src/api/`)
+   - `client.ts`: Handles all HTTP communication with consistent error handling
+   - `endpoints/insights.ts`: Type-safe API endpoint definitions
+
+2. **Custom Hooks** (`client/src/hooks/`)
+   - `useInsights.ts`: Encapsulates data fetching logic, loading states, and error handling
+   - Components become pure UI components
+
+3. **Refactored Components**
+   - Components no longer contain `fetch` calls
+   - All API communication goes through the centralized client
+
+**Benefits:**
+- **Single Source of Truth**: Change API base URL or add auth in one place
+- **Consistency**: All API calls use the same error handling patterns
+- **Testability**: Easy to mock the API client for component tests
+- **Reusability**: API client can be used across the application
+
+### **What This Enables for Team Collaboration**
+
+1. **Parallel Development**: 
+   - Backend engineers can work on services/repositories
+   - Frontend engineers can work on components
+   - API layer provides a clear contract between teams
+
+2. **Onboarding**: 
+   - New engineers can understand the codebase structure quickly
+   - Clear separation makes it obvious where to add new features
+
+3. **Testing Strategy**:
+   - Unit tests for services (without HTTP)
+   - Integration tests for controllers (without database)
+   - E2E tests for full flow
+
+4. **Code Review**:
+   - Smaller, focused PRs (e.g., "Add validation to service layer")
+   - Clear boundaries reduce merge conflicts
+
+### **Additional Improvements Made**
+
+- **Centralized Error Handling**: Consistent error responses across all endpoints
+- **Transaction Management**: Reusable transaction helper for atomic operations
+- **Input Validation**: Centralized validation utilities
+- **Type Safety**: Proper TypeScript types throughout the stack
+
+### **What's Still Missing (Future Improvements)**
+
+While this refactoring addresses code organization, scaling to 20 engineers would
+also benefit from:
+
+1. **Documentation**: CONTRIBUTING.md, ARCHITECTURE.md, API documentation
+2. **CI/CD Pipeline**: Automated testing, linting, and deployment
+3. **Database Migrations**: Version-controlled schema changes
+4. **Observability**: Structured logging, error tracking (Sentry), metrics
+5. **Code Quality Tools**: Pre-commit hooks, automated code review
+6. **Environment Management**: Better secrets handling, feature flags
+7. **Testing Infrastructure**: E2E tests, load testing, visual regression
+
+These foundational improvements would make the codebase production-ready and
+enable confident collaboration at scale.
