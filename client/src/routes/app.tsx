@@ -6,6 +6,9 @@ import styles from "./app.module.css";
 export const App = () => {
   const { insights, loading, error, refetch } = useInsights();
 
+  // Debug logging
+  console.log("App rendering - loading:", loading, "error:", error, "insights count:", insights.length);
+
   return (
     <main className={styles.main}>
       <Header onInsightAdded={refetch} />
