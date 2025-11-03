@@ -30,12 +30,14 @@ export function useInsights() {
           throw new Error("Invalid response format from API");
         }
       }
+      setLoading(false);
     } catch (err) {
       // Ignore AbortError - it's expected in development with React Strict Mode
       if (err instanceof Error && (err.name === "AbortError" || err.message.includes("cancelled"))) {
         console.log("Request was cancelled (expected in development)");
-        // Don't set error or update state for cancelled requests
+        // Don't set error for cancelled requests, but still clear loading
         setLoading(false);
+        // Don't return - let the component render with empty state
         return;
       }
       const message =
