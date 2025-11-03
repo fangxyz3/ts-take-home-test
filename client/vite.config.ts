@@ -27,6 +27,14 @@ export default defineConfig({
         target: `${env.servereBaseUrl}:${env.serverPort}`,
         changeOrigin: true,
         rewrite: (path) => path.replace(/^\/api/, ""),
+        // Only proxy actual API endpoints, not TypeScript module files
+        bypass(req) {
+          // Don't proxy requests for .ts, .tsx, .js, .jsx files (these are frontend modules)
+          if (req.url && /\.(ts|tsx|js|jsx|mjs|cjs)(\?.*)?$/.test(req.url)) {
+            return req.url;
+          }
+          return null; // Let proxy handle it
+        },
       },
     },
   },
