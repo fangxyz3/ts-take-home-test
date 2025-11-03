@@ -20,7 +20,13 @@ class ApiClient {
       }));
       throw new ApiError(response.status, errorData);
     }
-    return response.json();
+    const contentType = response.headers.get("content-type");
+    if (contentType && contentType.includes("application/json")) {
+      return response.json();
+    }
+    // Handle non-JSON responses
+    const text = await response.text();
+    throw new ApiError(response.status, { error: `Expected JSON but got: ${text}` });
   }
 
   async post<T>(path: string, data: unknown): Promise<T> {

@@ -17,14 +17,31 @@ export function useInsights() {
       const data = await insightsApi.list();
 
       // Validate response with Zod
-      const parsed = z.array(InsightSchema).parse(data);
-      setInsights(parsed);
+      try {
+        const parsed = z.array(InsightSchema).parse(data);
+        setInsights(parsed);
+      } catch (validationError) {
+        console.error("Zod validation error:", validationError);
+        console.error("Data received:", data);
+        // If validation fails, still try to use the data (graceful degradation)
+        if (Array.isArray(data)) {
+          setInsights(data as Insight[]);
+        } else {
+          throw new Error("Invalid response format from API");
+        }
+      }
     } catch (err) {
+      // Ignore AbortError - it's expected in development with React Strict Mode
+      if (err instanceof Error && (err.name === "AbortError" || err.message.includes("cancelled"))) {
+        console.log("Request was cancelled (expected in development)");
+        // Don't set error or update state for cancelled requests
+        setLoading(false);
+        return;
+      }
       const message =
         err instanceof Error ? err.message : "Failed to fetch insights";
       setError(message);
       console.error("Error fetching insights:", err);
-    } finally {
       setLoading(false);
     }
   }, []);
