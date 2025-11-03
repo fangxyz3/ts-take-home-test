@@ -57,6 +57,6 @@ export class InsightsController {
 
     this.service.deleteInsight(id);
     ctx.response.status = 204;
-    ctx.response.body = undefined;
+    // For 204 No Content, don't set body - Oak handles this correctly
   }
 }

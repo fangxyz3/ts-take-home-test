@@ -1,5 +1,5 @@
 // Application setup - creates and configures the Oak application
-import { Application } from "@oak/oak";
+import { Application, Router } from "@oak/oak";
 import type { Database } from "@db/sqlite";
 import type { Config } from "../config/env.ts";
 import { InsightsRepository } from "../domain/insights/repository.ts";
@@ -23,16 +23,16 @@ export function createApp(db: Database, config: Config): Application {
   app.use(errorHandler());
 
   // Health check route (simple, no need for controller)
-  app.use(async (ctx, next) => {
-    if (ctx.request.url.pathname === "/_health") {
-      ctx.response.body = "OK";
-      ctx.response.status = 200;
-      return;
-    }
-    await next();
+  // Using a Router for health check to match original implementation
+  const healthRouter = new Router();
+  healthRouter.get("/_health", (ctx) => {
+    ctx.response.body = "OK";
+    ctx.response.status = 200;
   });
+  app.use(healthRouter.routes());
+  app.use(healthRouter.allowedMethods());
 
-  // Register routes
+  // Register insights routes
   const insightsRouter = createInsightsRoutes(controller);
   app.use(insightsRouter.routes());
   app.use(insightsRouter.allowedMethods());
